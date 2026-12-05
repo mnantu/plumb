@@ -1,0 +1,44 @@
+name: Release
+
+# Cuts a signed, GoReleaser-built release when a v* tag is pushed.
+#
+# The workflow file MUST exist at the tagged commit, so merge it to main
+# before cutting a tag (e.g. v0.1.0). Each cmd/* tool is built and archived
+# from the same tag (see .goreleaser.yaml).
+on:
+  push:
+    tags: ['v*']
+
+# `goreleaser release` publishes the GitHub release + binaries, which
+# requires write access to repository contents.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: goreleaser release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # Full history so GoReleaser can generate the changelog from
+          # conventional commits between the previous tag and this one.
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release
+        env:
+          # The action runs goreleaser in the job environment; goreleaser's
+          # GitHub publisher authenticates with this token. The
+          # contents:write permission above authorizes release creation.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

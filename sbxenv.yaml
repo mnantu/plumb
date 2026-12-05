@@ -1,0 +1,26 @@
+schemaVersion: "1"
+name: plumb-local
+agent: opencode
+workspace: .
+
+kits:
+  - ./sandbox/plumb-dev
+
+sandboxOptions:
+  cpus: 4
+  memory: 8g
+
+env:
+  GOPATH: /home/agent/go
+  OPENCODE_CONFIG_CONTENT: |
+    {
+      "model": "ollama/qwen3.8:27b",
+      "provider": {
+        "ollama": {
+          "npm": "@ai-sdk/openai-compatible",
+          "name": "Ollama",
+          "options": {"baseURL": "http://host.docker.internal:11434/v1"},
+          "models": {"qwen3.8:27b": {"name": "qwen3.8:27b"}}
+        }
+      }
+    }

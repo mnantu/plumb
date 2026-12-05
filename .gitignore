@@ -1,0 +1,39 @@
+# --- Go build artifacts ---
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Built tool binaries (never checked in)
+/pg-resilience
+/pg-restore-verify
+/bin/
+
+# --- GoReleaser output ---
+/dist/
+
+# --- Tests / coverage ---
+*.out
+*.test
+coverage.*
+profile.cov
+
+# --- Local multi-module workspace (optional) ---
+go.work
+go.work.sum
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# --- Future lab (see lab/): local sockets and secret material ---
+lab/**/*.sock
+*.pgpass
+
+# --- Sandbox runtime artifacts ---
+shim-start.lock

@@ -1,0 +1,30 @@
+# golangci-lint v2 configuration.
+# Docs: https://golangci-lint.run/usage/configuration/
+#
+# M0 keeps this deliberately quiet so CI is a fast, trustworthy gate. The
+# "standard" set is on (errcheck, govet, ineffassign, staticcheck, unused)
+# plus two high-signal, low-noise linters. As the toolbox grows we can add
+# more (revive, gocritic, ...) — see PLAN.md §17 for the hygiene bar.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - misspell
+    - unconvert
+  settings:
+    # Run all staticcheck checks except package-comment style; the M0 packages
+    # are small and we don't want to block on doc-comment conventions yet.
+    staticcheck:
+      checks:
+        - all
+        - "-ST1000"
+
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax

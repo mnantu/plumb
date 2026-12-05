@@ -1,0 +1,18 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Plumb development tools
+description: Go for building Plumb and network access for Go modules and local inference.
+requires: ["opencode"]
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - localhost:11434
+          - proxy.golang.org
+          - sum.golang.org
+          - storage.googleapis.com
+          - registry-1.docker.io:443
+          - auth.docker.io:443
+          - production.cloudfront.docker.com:443
