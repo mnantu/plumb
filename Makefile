@@ -3,9 +3,10 @@
 # Release tooling (CI, golangci-lint, GoReleaser) is configured to handle
 # MULTIPLE binaries from one tag. Today only cmd/pg-resilience exists; when
 # more tools land under cmd/, `make build` and `make test` pick them up
-# automatically. The shared docker-compose lab and its `lab-up`/`lab-down`
-# targets arrive with the lab milestone (PLAN.md §18 M0) and are deliberately
-# not stubbed here.
+# automatically.
+#
+# The shared three-zone lab (PLAN.md §18 M0) lives in lab/ and is driven
+# by the lab-up / lab-stop / lab-down targets below.
 
 GO      ?= go
 BIN     := bin
@@ -66,6 +67,90 @@ release-check: ## Validate the GoReleaser config
 .PHONY: snapshot
 snapshot: ## Build a local (non-published) release into dist/
 	goreleaser release --clean --snapshot
+
+# --- Lab (lab/, PLAN.md §18 M0) ---------------------------------------------
+
+COMPOSE  := docker compose -f lab/docker-compose.yml
+ETCD_VER := 3.5.15
+
+.PHONY: lab-stage
+lab-stage: ## Stage build inputs: etcd binaries for the scratch image, proxy CA for pip
+	@mkdir -p lab/etcd/bin
+	@if [ -x lab/etcd/bin/etcd ] && [ -x lab/etcd/bin/etcdctl ]; then \
+	  echo "==> lab/etcd/bin already staged"; \
+	else \
+	  if [ -x /tmp/opencode/bin/etcd ] && [ -x /tmp/opencode/bin/etcdctl ]; then \
+	    echo "==> staging etcd binaries from /tmp/opencode/bin"; \
+	    cp /tmp/opencode/bin/etcd /tmp/opencode/bin/etcdctl lab/etcd/bin/; \
+	  else \
+	    echo "==> downloading etcd v$(ETCD_VER) (linux-amd64, static)"; \
+	    t=$$(mktemp -d) && \
+	    curl -fsSL https://github.com/etcd-io/etcd/releases/download/v$(ETCD_VER)/etcd-v$(ETCD_VER)-linux-amd64.tar.gz \
+	      | tar xz -C $$t && \
+	    cp $$t/etcd-v$(ETCD_VER)-linux-amd64/etcd $$t/etcd-v$(ETCD_VER)-linux-amd64/etcdctl lab/etcd/bin/ \
+	      && rm -rf $$t; \
+	  fi; \
+	fi
+	@if [ -n "$$PROXY_CA_CERT_B64" ]; then \
+	  echo "==> staging MITM proxy CA (PROXY_CA_CERT_B64) for the patroni build"; \
+	  echo "$$PROXY_CA_CERT_B64" | base64 -d > lab/patroni/ca.pem; \
+	else \
+	  echo "==> no PROXY_CA_CERT_B64 set; staging empty ca.pem (direct internet)"; \
+	  : > lab/patroni/ca.pem; \
+	fi
+
+.PHONY: lab-up
+lab-up: ## Build + start the 3-zone lab, wait for health, verify the app route
+	@$(MAKE) --no-print-directory lab-stage
+	# Proxy build args: in environments where egress goes through a MITM HTTPS
+	# proxy (e.g. the sbx sandbox) these let pip verify PyPI; empty otherwise.
+	$(COMPOSE) build \
+		--build-arg HTTP_PROXY=$$HTTP_PROXY \
+		--build-arg HTTPS_PROXY=$$HTTPS_PROXY \
+		--build-arg NO_PROXY=$$NO_PROXY
+	$(COMPOSE) up -d
+	@echo "==> waiting for all 10 lab services to become healthy"
+	# POSIX sh: make runs recipes with /bin/sh (dash on this host), so use
+	# date +%s instead of the bash-only SECONDS variable, and guard the
+	# health count so a transient docker failure cannot produce a bare
+	# `[: -ge: unexpected operator`.
+	@start=$$(date +%s); \
+	while :; do \
+	  healthy=$$(docker ps --filter name=plumb-lab- --filter health=healthy --format '{{.Names}}' 2>/dev/null | wc -l); \
+	  case "$$healthy" in '' | *[!0-9]*) healthy=0;; esac; \
+	  if [ "$$healthy" -ge 10 ]; then break; fi; \
+	  now=$$(date +%s); \
+	  if [ $$((now - start)) -ge 600 ]; then \
+	    echo "lab did not reach a healthy state (after $$((now - start))s)"; \
+	    $(COMPOSE) ps; $(COMPOSE) logs --tail 40; exit 1; \
+	  fi; \
+	  sleep 5; \
+	done
+	@echo "==> all 10 lab services healthy"
+	@$(MAKE) --no-print-directory lab-test
+	@echo "==> patronictl list"
+	# Patroni 4.x has no `patroni list` subcommand; patronictl takes the
+	# config file as a group-level -c option and the scope as an argument.
+	$(COMPOSE) exec -T patroni1 patronictl -c /etc/patroni/patroni.yml list plumb-lab
+	@echo "==> etcd endpoint status"
+	$(COMPOSE) exec -T etcd1 /usr/local/bin/etcdctl endpoint status --endpoints=http://etcd1:2379,http://etcd2:2379,http://etcd3:2379 -w table
+
+.PHONY: lab-test
+lab-test: ## Write + read a row through the application route (pgb1)
+	docker run --rm --network plumb-lab_app -e PGPASSWORD=plumb postgres:16 \
+	  psql -h pgb1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+	  -c "CREATE TABLE IF NOT EXISTS m0_lab_write (id serial PRIMARY KEY, v text NOT NULL, ts timestamptz NOT NULL DEFAULT now())" \
+	  -c "INSERT INTO m0_lab_write (v) VALUES ('write-through-pgbouncer @ ' || now()::text)" \
+	  -c "SELECT id, v, ts FROM m0_lab_write ORDER BY id DESC LIMIT 3" \
+	  -c "SELECT pg_is_in_recovery() AS in_recovery"
+
+.PHONY: lab-stop
+lab-stop: ## Stop the lab, keep the etcd volumes
+	$(COMPOSE) stop
+
+.PHONY: lab-down
+lab-down: ## Stop the lab and remove its volumes
+	$(COMPOSE) down -v
 
 .PHONY: clean
 clean: ## Remove local build artifacts

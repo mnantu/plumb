@@ -1,31 +1,35 @@
 # plumb
 
-PostgreSQL tools for checking resilience and verifying restores. The first planned tool, `pg-resilience`, checks whether a cluster can meet its data-loss and write-recovery targets under a specified failure. See the [toolbox plan](PLAN.md) and [plan review](docs/plan-review.md).
+Plumb is a toolbox for PostgreSQL resilience and recovery. Its first command-line tool, `pg-resilience`, is designed to assess how much acknowledged data a cluster could lose if its primary or an entire zone failed, and how soon clients could write again.
 
-## Local development sandbox
+**v0.1.0** provides CLI help, build information, and shell completion. Policy validation and resilience checks against a declared cluster topology are planned for the next milestone. A second tool, `pg-restore-verify`, is planned for point-in-time restore testing.
 
-The `plumb-local` Docker Sandbox runs OpenCode with the host's Ollama model `qwen3.8:27b`. It mounts this checkout read-write, so OpenCode edits appear in your working tree. The Go development kit supplies Go 1.27.4. Run Compose workloads against the sandbox's own Docker daemon.
+## Run pg-resilience
 
-Install Docker Sandboxes and start Docker Desktop's Linux engine for the kit build. With the model available in Ollama on port 11434, run this from the checkout to start or rejoin OpenCode.
+Download the archive for your operating system and processor, then extract it. For example, choose `windows-x86_64` for a 64-bit Intel or AMD Windows PC, or `darwin-arm64` for an Apple silicon Mac. Each archive contains a standalone executable. [Download v0.1.0](https://github.com/mnantu/plumb/releases/tag/v0.1.0)
 
-```powershell
-sbx env run .
-```
-
-For a fresh setup you can preview the workspace mount and create the sandbox before opening OpenCode.
+From the extracted directory, use PowerShell on **Windows**.
 
 ```powershell
-sbx env plan .
-sbx env create .
+.\pg-resilience.exe --help
+.\pg-resilience.exe version
 ```
 
-These commands check the toolchain, open a shell, and stop the sandbox when finished.
+On **Linux or macOS**, use the executable in the extracted directory.
 
-```powershell
-sbx env exec . -- go version
-sbx env exec . -- docker compose version
-sbx env exec -it . -- bash
-sbx stop plumb-local
+```sh
+./pg-resilience --help
+./pg-resilience version
 ```
 
-The environment definition is in [sbxenv.yaml](sbxenv.yaml). The three-zone Patroni lab is the next M0 deliverable.
+`version` prints the version, Git commit, and build date. Use `--version` for a one-line version or `completion --help` for the supported shells. These commands work without a PostgreSQL connection.
+
+## Run from source
+
+With Go 1.26 or later, run the CLI from the repository root.
+
+```sh
+go run ./cmd/pg-resilience --help
+```
+
+See the [toolbox plan](PLAN.md) for the policy format, failure scenarios, and milestones.

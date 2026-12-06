@@ -31,7 +31,9 @@ Thumbs.db
 .idea/
 .vscode/
 
-# --- Future lab (see lab/): local sockets and secret material ---
+# --- Lab (see lab/): staged binaries, staged CA, local sockets, secret material ---
+lab/etcd/bin/
+lab/patroni/ca.pem
 lab/**/*.sock
 *.pgpass
 

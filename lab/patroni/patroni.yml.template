@@ -1,0 +1,60 @@
+# plumb lab — shared Patroni configuration (scope: plumb-lab).
+#
+# The entrypoint renders __NODE_NAME__ to the per-instance value before
+# starting patroni. Credentials here are lab-only and deliberately simple.
+scope: plumb-lab
+name: __NODE_NAME__
+
+postgresql:
+  listen: '*:5432'
+  connect_address: __NODE_NAME__:5432
+  data_dir: /var/lib/postgresql/data
+  bin_dir: /usr/lib/postgresql/16/bin
+  authentication:
+    superuser:
+      username: postgres
+      password: plumb
+    replication:
+      username: replica
+      password: plumb
+  parameters:
+    wal_level: replica
+    max_wal_senders: 10
+    max_replication_slots: 10
+    hot_standby: on
+  # Patroni 4.x only writes pg_hba.conf when this key is present, so the
+  # image default (localhost-only) would otherwise stay in place and
+  # pg_basebackup from the other zones would be rejected.
+  #
+  # Host lines are `trust`, not scram-sha-256: the lab is an isolated
+  # bridge-network sandbox, and the PgBouncer build we ship (1.26.1 via
+  # edoburu/pgbouncer) cannot complete a SCRAM-SHA-256 handshake against
+  # the upstream server (it fails even with a SCRAM verifier in the
+  # userlist), which would break the application route. `trust` removes
+  # that variable; the lab's purpose is failover/replication behaviour,
+  # not authentication.
+  pg_hba:
+    - local all all trust
+    - host all all 127.0.0.1/32 trust
+    - host all all ::1/128 trust
+    - local replication all trust
+    - host all all 0.0.0.0/0 trust
+    - host all all ::/0 trust
+    - host replication all 0.0.0.0/0 trust
+    - host replication all ::/0 trust
+
+bootstrap:
+  # Required in Patroni 4.x: without a bootstrap section no node will ever
+  # take the initialize lock and the cluster stays un-bootstrapped.
+  # Timing must satisfy loop_wait + 2*retry_timeout <= ttl.
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: __NODE_NAME__:8008
+
+etcd3:
+  hosts: etcd1:2379,etcd2:2379,etcd3:2379

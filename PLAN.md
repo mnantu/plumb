@@ -1,40 +1,40 @@
 # plumb — Toolbox Plan, starting with pg-resilience
 
-> Status: draft v0.4 · 2026-12-05
+> Design draft v0.4 · CLI release v0.1.0 · 2026-12-05
 
 ## 0. plumb: the toolbox
 
 **plumb** is a separate repository for the DBaaS's PostgreSQL tooling. To plumb something is to check that it's true and to measure how deep it goes. Every tool in it does the same job: turn claims about a PostgreSQL cluster into evidence-backed verdicts.
 
 - **Dependency rule:** the DBaaS imports plumb; plumb never imports the DBaaS. Every tool also works on clusters the DBaaS didn't create.
-- **One repo, one Go module (`github.com/<owner>/plumb`), one binary per tool.** Separate binaries keep privileges minimal: a read-only deployment never contains fault-injection code.
+- **One repo, one Go module (`github.com/mnantu/plumb`), one binary per tool.** Separate binaries keep privileges minimal: a read-only deployment never contains fault-injection code.
 - **Shared code only once two tools need it.** Packages stay in `internal/` until a second tool or the DBaaS imports them. See §6 for the layout.
 
-### Planned tools
+### Tools and release status
 
 | Binary | Answers | Status |
 |---|---|---|
-| `pg-resilience` | If this part fails, how much acknowledged data could we lose, and how long could writes be down? | This plan |
-| `pg-restore-verify` | Can we actually restore to a point in time, how long does it take, and how much is lost? | Next, with its own plan |
+| `pg-resilience` | If this part fails, how much acknowledged data could we lose, and how long could writes be down? | v0.1.0 ships help, version information, and shell completion. Policy checks begin in M1. |
+| `pg-restore-verify` | Can we actually restore to a point in time, how long does it take, and how much is lost? | Planned after M1, with its own plan. |
 
 ### Order of work
 
-1. **Decide the reference architecture**, mainly Patroni vs CloudNativePG. pg-resilience checks a design, so it needs one to check.
+1. **Use Patroni and etcd across three zones as the first lab topology.** The DBaaS plan uses this as its baseline while it evaluates CloudNativePG.
 2. **plumb foundations + pg-resilience M0–M1:** the lab and static checks.
 3. **pg-restore-verify.** Replication copies a bad migration or an accidental `DELETE` to every standby; only a tested restore protects against that.
 4. **pg-resilience M2–M6:** discovery, lag monitoring, drills and DBaaS integration.
 
 If clusters already serve real users, restore verification moves to the front.
 
-### Conventions every plumb tool follows
+### Conventions for plumb tools
 
 - **Config:** `apiVersion: plumb/v1alpha1` with a tool-specific `kind` (`ResiliencePolicy`, later `RestorePolicy`). Validation in three layers (syntax, schema, semantics) and a `schema` subcommand in every binary.
-- **Reports:** one JSON envelope (`reportVersion`, `tool`, `cluster`, `generatedAt`, `results[]`). Each result has a verdict (`pass`/`fail`/`unknown`), an evidence strength and evidence references. Text and Markdown renderers sit on top.
+- **Reports.** The shared JSON envelope uses `reportVersion: "1alpha1"`, `tool`, `cluster`, `generatedAt`, and `results[]`. Each result carries a verdict (`pass`/`fail`/`unknown`), evidence strength, and evidence references. Text and Markdown renderers use the same results.
 - **Exit codes:** `0` pass · `1` fail · `2` unknown only · `3` invalid config · `4` runtime error.
 - **Evidence vocabulary:** `proven`, `measured`, `drilled`, `estimated` (see §4). Shared, so restore evidence and failover evidence can be combined later.
 - **Credentials:** never inline. Use pgpass, `${ENV}` references or mounted secret files; redact them in all output.
 - **Logging:** `log/slog`, JSON by default in non-interactive runs.
-- **Lab:** one shared lab in `lab/`, used by every tool's integration tests.
+- **Lab.** M0 calls for one shared Compose lab in `lab/` for the tools' integration tests.
 
 ---
 
@@ -44,7 +44,7 @@ pg-resilience is the first plumb tool. It answers one question for a PostgreSQL 
 
 > **If this part of our setup fails, how much acknowledged data could we lose, how long could writes be unavailable, and do we still meet our targets?**
 
-It works in two modes:
+The design calls for two evaluation modes:
 
 - **check**: the team states targets (RPO/RTO per failure scenario). The tool reports pass, fail or unknown for each one, citing evidence.
 - **assess**: the team states no targets. The tool reports the strongest commitments the evidence supports.
@@ -85,7 +85,7 @@ It is deterministic. It uses no ML or AI: a closed vocabulary of scenarios and m
 
 The choice applies to every plumb tool, so they can share code and one build. Reasons, most important first:
 
-1. **The ecosystem matches the problem.** The infrastructure pg-resilience talks to is largely written in Go: etcd (`go.etcd.io/etcd/client/v3`), Kubernetes (`client-go`), CloudNativePG, Prometheus and Toxiproxy. You use their official client libraries directly instead of wrappers. Your DBaaS control plane will very likely be Go too (operators, controllers), so the engine can be imported as a library rather than shelled out to.
+1. **The ecosystem matches the problem.** Go has clients for etcd (`go.etcd.io/etcd/client/v3`) and Kubernetes (`client-go`), and fits the planned Prometheus and Toxiproxy integrations. The DBaaS design uses a Go API and worker, so its control plane can import the evaluation engine at M6.
 2. **Measurement accuracy.** The drill load generator *is* the measuring instrument for RTO and RPO. It needs many concurrent writers, precise monotonic timestamps per acknowledged commit and no pauses that distort the numbers. Goroutines plus `time.Now()` (which carries a monotonic reading) do this naturally. CPython's GIL and GC pauses would make the instrument noisier, and you would end up fighting asyncio/multiprocessing to get the same result.
 3. **One static binary.** The lag monitor and drill runner have to run *near* the cluster: in each zone, in a pod or on a bastion. A single static binary (or a distroless image of a few MB) without interpreter, virtualenv or dependency resolution is much easier to ship into customer and DBaaS environments.
 4. **Long-running reliability.** `pg-resilience monitor` runs for weeks. Go gives predictable memory use, easy cancellation through `context` and low overhead.
@@ -95,11 +95,13 @@ Where Python would have won, so you know the tradeoff: faster prototyping, and P
 
 ### Libraries and tools
 
+Cobra is the CLI's only direct Go dependency in v0.1.0. The database, discovery, evidence, and lab libraries below are planned additions. [Go module](go.mod)
+
 | Concern | Choice | Notes |
 |---|---|---|
-| Language | Go (latest stable; support N and N-1) | Use `log/slog` for structured logs |
+| Language | Go 1.26 minimum, with CI on 1.26 and 1.27 | Support the current and previous Go release series. Use `log/slog` for structured logs. |
 | PostgreSQL driver | `github.com/jackc/pgx/v5` | Supports pgpass and `pgxpool` |
-| CLI | `github.com/spf13/cobra` | Subcommands and shell completion |
+| CLI | `github.com/spf13/cobra` v1.10.2 | Subcommands and shell completion |
 | YAML | `github.com/goccy/go-yaml` | Line/column positions in error messages |
 | Schema | JSON Schema generated from Go structs (`invopop/jsonschema`), validated with `santhosh-tekuri/jsonschema` | Publish the schema for editor autocomplete (yaml-language-server) |
 | Patroni | `net/http` against the Patroni REST API (`/cluster`, `/config`, `/patroni`) | No SDK needed |
@@ -108,8 +110,8 @@ Where Python would have won, so you know the tradeoff: faster prototyping, and P
 | Evidence store | SQLite via `modernc.org/sqlite` (pure Go, no cgo) | A Postgres backend later for the DBaaS |
 | Metrics (monitor mode) | `prometheus/client_golang` | Exposes lag-in-seconds and verdict gauges |
 | Lab/integration tests | Docker Compose + `testcontainers-go`, Toxiproxy for network faults | Patroni + etcd + PgBouncer/HAProxy across three simulated zones |
-| Lint | `golangci-lint` | |
-| Release | GoReleaser, distroless image per binary, SBOM, cosign signing | One tag releases every plumb binary |
+| Lint | golangci-lint v2.15.0 in CI | Standard linters plus `misspell` and `unconvert`. [Lint configuration](.golangci.yaml) |
+| Release | GoReleaser v2 publishes binary archives and checksums to GitHub Releases on `v*` tags | Distroless images, SBOMs, and cosign signing are planned. [Release configuration](.goreleaser.yaml) |
 | License | Apache-2.0 (if open source) | Common choice for infrastructure tooling |
 
 ---
@@ -259,11 +261,17 @@ policy.yaml
 
 Every stage is a pure function of its inputs except discovery, monitor and drill. That keeps the core testable with fixture topologies and no live cluster.
 
-### Repository layout (`plumb`)
+### Repository layout
+
+The current implementation lives in `cmd/pg-resilience/`. The layout below also shows the planned lab, analysis packages, fixtures, and public API.
 
 ```
 plumb/
-  go.mod                        module github.com/<owner>/plumb
+  go.mod                        module github.com/mnantu/plumb
+  Makefile                      build, check, lint, snapshot, release-check
+  .github/workflows/            ci.yml and release.yml
+  .goreleaser.yaml              release builds and archives
+  .golangci.yaml                linter configuration
   cmd/
     pg-resilience/              main, cobra commands
     pg-restore-verify/          (next tool)
@@ -321,7 +329,7 @@ Each fact carries a **provenance**: `discovered(source, at)` or `declared(file:l
 
 **Fingerprints:** hash the topology, failover config, replication config and router config **separately**, so evidence is invalidated only by the categories listed in `invalidated_by`.
 
-**Supported PostgreSQL versions:** community-supported majors (15+ as of Dec 2026). The lab CI matrix covers the oldest and newest.
+**PostgreSQL support target.** Cover community-supported majors (15+ as of Dec 2026). Once the lab is in CI, test the oldest and newest supported majors.
 
 ---
 
@@ -455,6 +463,8 @@ Report the tightest value that would pass under the same rules, with its strengt
 
 ## 14. CLI and output
 
+In v0.1.0, `pg-resilience --help` lists the available commands, `--version` prints a one-line version, `version` prints the version, commit, and build date, and `completion` generates shell completion scripts. The following commands, report formats, and verdict exit codes are the planned interface for later milestones.
+
 ```
 pg-resilience validate  policy.yaml                 # parse + schema + semantic checks
 pg-resilience discover  policy.yaml                 # print topology with provenance + drift
@@ -511,13 +521,13 @@ The JSON report has its own versioned schema (`reportVersion`), so CI and the DB
 
 The accuracy tests matter most: they are what makes the numbers trustworthy.
 
-**CI:** lint, unit, property and fuzz (short run) on every PR. A nightly job runs the lab end-to-end matrix across Postgres versions.
+**Current CI.** Pull requests and pushes to `main` run formatting, vet, Go tests, a build, and lint on Go 1.26 and 1.27. A separate job validates the GoReleaser configuration. Add property and fuzz tests as the rules and parser land, then add a nightly PostgreSQL matrix when the lab is available. [CI workflow](.github/workflows/ci.yml)
 
 ---
 
 ## 17. Project hygiene
 
-- Conventional commits; CHANGELOG generated by GoReleaser.
+- Use conventional commits. GoReleaser generates the changelog for each tagged GitHub Release. [Release workflow](.github/workflows/release.yml)
 - `docs/`: concepts (the vocabulary from §4), policy reference (generated from the schema), one page per rule, a drill safety guide and an "interpreting reports" guide.
 - ADRs in `docs/adr/`. The first ones: ADR-0001 plumb as a separate toolbox repo that the DBaaS depends on; ADR-0002 Go; ADR-0003 LSN timeline over heartbeat table; ADR-0004 SQLite evidence store.
 - Semantic versioning for the `plumb` module. Because it's one module, all binaries share a version and release from one tag. The policy `apiVersion` and the report `reportVersion` are versioned independently of the binaries.
@@ -526,9 +536,11 @@ The accuracy tests matter most: they are what makes the numbers trustworthy.
 
 ## 18. Milestones
 
+**M0 progress (2026-12-05).** The Go module, CLI, and [shared conventions](docs/conventions.md) are in place. CI passed for the v0.1.0 commit and the tag workflow published archives for Linux, macOS, and Windows with checksums. The remaining M0 deliverable is the three-zone Compose lab and its `make lab-up` health check. [v0.1.0 release](https://github.com/mnantu/plumb/releases/tag/v0.1.0)
+
 | # | Milestone | Deliverable | Done when |
 |---|---|---|---|
-| M0 | plumb foundations | `plumb` repo and Go module, CI, lint, GoReleaser set up for multiple binaries, shared conventions documented (config envelope, report envelope, exit codes, credentials), **lab** (3 zones, Patroni x3, etcd x3, PgBouncer x3, Toxiproxy) | `make lab-up` brings up a healthy cluster; CI is green; an empty `pg-resilience` binary releases from a tag |
+| M0 | plumb foundations | `plumb` repo and Go module, CI, lint, GoReleaser set up for multiple binaries, shared conventions documented (config envelope, report envelope, exit codes, credentials), **lab** (3 zones, Patroni x3, etcd x3, PgBouncer x3, Toxiproxy) | `make lab-up` brings up a healthy cluster, CI passes, and a `v*` tag publishes a `pg-resilience` binary with help and version information |
 | M1 | Policy + static analysis | `validate`, `schema`, `check` using **declared** topology only; scenario expansion; RED/REP/FO/RT rules; text and JSON reports; exit codes | fixture topologies (2-zone, 3-zone, async-only, strict-sync, etcd-skewed) produce correct golden reports |
 | M2 | Discovery | Postgres/Patroni/etcd collectors, k8s labels, provenance, drift warnings, fingerprints; `discover` | `check` against the lab matches the declared-fixture result; changing Patroni config changes the fingerprint |
 | M3 | Lag evidence | `monitor`, LSN timeline, evidence store, RPO evaluation, `assess` mode, Prometheus metrics | Toxiproxy-injected lag is measured within ± sample_interval; RPO verdicts flip correctly |
@@ -545,7 +557,7 @@ M1 is useful on its own: static checks alone catch the most common real mistakes
 ## 19. DBaaS integration (M6, design now)
 
 **Boundary between the repos:**
-- The DBaaS repo imports `github.com/<owner>/plumb/pkg/...` and pins a plumb version in its `go.mod`. plumb never imports DBaaS code.
+- At M6 the DBaaS repo will import `github.com/mnantu/plumb/pkg/...` and pin a plumb version in its `go.mod`. plumb never imports DBaaS code.
 - The DBaaS keeps its own cluster spec. A small adapter **in the DBaaS repo** converts that spec into a plumb `ResiliencePolicy` and `Topology`. No DBaaS types appear in plumb.
 - For development across both repos, use a local, uncommitted `go.work` that points the DBaaS at your plumb checkout.
 - Until M6, nothing lives in `pkg/`. Moving a package there is the moment its API becomes a promise.
@@ -574,6 +586,6 @@ Shape the engine for this from M1, even while it's internal: `resilience.Evaluat
 | Cascading replicas and delayed standbys | exclude delayed standbys (`recovery_min_apply_delay`) from candidates; cascading handled by heartbeat method (v1.x) |
 | What counts as "peak" load | default: p99 of 1-minute commit rate over window; configurable |
 | Region loss / backup RPO | v2: add `region` domain, WAL archive location and archive lag as evidence |
-| **Open:** Is your DBaaS control plane in Go, and which failover manager does it use (Patroni or CloudNativePG)? | This decides which `failover.Manager` gets built first |
-| **Decided (2026-12-05):** the name is `plumb`, chosen for being short and plain over the more unique `pgassay`. Checked: no well-known Go module or repo is named exactly `plumb`. The `plumb` GitHub user is taken (small, inactive), so the module path is `github.com/<owner>/plumb`. Related names exist: `streamdal/plumber` (Go Kafka CLI) and `getplumber/plumber` (Go CI/CD security). | Domain and trademark not checked; create the repo soon to claim the name |
+| DBaaS reference architecture | The DBaaS design uses Go. Patroni is the first Plumb integration. Revisit CloudNativePG after the DBaaS evaluation. [Plan review](docs/plan-review.md) |
+| Repository and module name | The repository is `mnantu/plumb` on GitHub. Its Go module is `github.com/mnantu/plumb`. |
 | **Open:** Will plumb be open source while the DBaaS stays closed? | Decides the license (Apache-2.0 suggested) and whether docs are public |

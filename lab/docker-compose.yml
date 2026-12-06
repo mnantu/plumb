@@ -1,0 +1,279 @@
+# plumb lab — 3 zones, Patroni x3, etcd x3, PgBouncer x3, Toxiproxy
+# (PLAN.md §18, M0).
+#
+# Topology:
+#   etcd1..3    Raft quorum; DCS for the whole cluster
+#   patroni1..3 PostgreSQL 16 under Patroni (1 primary + 2 streaming replicas)
+#   pgb1..3     PgBouncer, one per zone; each follows the etcd leader key and
+#               re-points [databases] on failover (SIGHUP reload)
+#   toxiproxy   failure injection on the app path (API on 8474)
+#
+# Networks:
+#   backbone    shared DCS / replication / leader-watch path
+#   zone-1..3   one per zone; later milestones drop a whole zone to fail it
+#   app         application route: pgb1..3 + toxiproxy
+#
+# Application route:  -> pgb1:5432 (host port 15432) -> current leader
+# Toxiproxy API:      host port 8474
+
+name: plumb-lab
+
+services:
+  etcd1:
+    build:
+      context: .
+      dockerfile: etcd/Dockerfile
+    image: plumb-lab/etcd:1
+    command:
+      - --name=etcd1
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd1:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd1:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+    volumes:
+      - etcd-data1:/etcd-data
+    networks:
+      - backbone
+      - zone-1
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "endpoint", "health", "--endpoints=http://127.0.0.1:2379"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  etcd2:
+    build:
+      context: .
+      dockerfile: etcd/Dockerfile
+    image: plumb-lab/etcd:1
+    command:
+      - --name=etcd2
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd2:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd2:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+    volumes:
+      - etcd-data2:/etcd-data
+    networks:
+      - backbone
+      - zone-2
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "endpoint", "health", "--endpoints=http://127.0.0.1:2379"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  etcd3:
+    build:
+      context: .
+      dockerfile: etcd/Dockerfile
+    image: plumb-lab/etcd:1
+    command:
+      - --name=etcd3
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd3:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd3:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+    volumes:
+      - etcd-data3:/etcd-data
+    networks:
+      - backbone
+      - zone-3
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "endpoint", "health", "--endpoints=http://127.0.0.1:2379"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  patroni1:
+    build:
+      context: .
+      dockerfile: patroni/Dockerfile
+    image: plumb-lab/patroni:1
+    environment:
+      PATRONI_NAME: patroni1
+    networks:
+      - backbone
+      - zone-1
+    volumes:
+      - pg-data1:/var/lib/postgresql/data
+    depends_on:
+      etcd1:
+        condition: service_healthy
+    healthcheck:
+      # /patroni/health returns 200 only while this node's PostgreSQL is RUNNING.
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8008/patroni/health',timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  patroni2:
+    build:
+      context: .
+      dockerfile: patroni/Dockerfile
+    image: plumb-lab/patroni:1
+    environment:
+      PATRONI_NAME: patroni2
+    networks:
+      - backbone
+      - zone-2
+    volumes:
+      - pg-data2:/var/lib/postgresql/data
+    depends_on:
+      etcd2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8008/patroni/health',timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  patroni3:
+    build:
+      context: .
+      dockerfile: patroni/Dockerfile
+    image: plumb-lab/patroni:1
+    environment:
+      PATRONI_NAME: patroni3
+    networks:
+      - backbone
+      - zone-3
+    volumes:
+      - pg-data3:/var/lib/postgresql/data
+    depends_on:
+      etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8008/patroni/health',timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  pgb1:
+    build:
+      context: .
+      dockerfile: pgbouncer/Dockerfile
+    image: plumb-lab/pgbouncer:1
+    environment:
+      PATRONI_SCOPE: plumb-lab
+      PG_USER: postgres
+      PG_PASSWORD: plumb
+      ETCD_ENDPOINTS: http://etcd1:2379,http://etcd2:2379,http://etcd3:2379
+    networks:
+      - backbone
+      - zone-1
+      - app
+    depends_on:
+      patroni1:
+        condition: service_healthy
+      patroni2:
+        condition: service_healthy
+      patroni3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    ports:
+      - "15432:5432"
+
+  pgb2:
+    build:
+      context: .
+      dockerfile: pgbouncer/Dockerfile
+    image: plumb-lab/pgbouncer:1
+    environment:
+      PATRONI_SCOPE: plumb-lab
+      PG_USER: postgres
+      PG_PASSWORD: plumb
+      ETCD_ENDPOINTS: http://etcd1:2379,http://etcd2:2379,http://etcd3:2379
+    networks:
+      - backbone
+      - zone-2
+      - app
+    depends_on:
+      patroni1:
+        condition: service_healthy
+      patroni2:
+        condition: service_healthy
+      patroni3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  pgb3:
+    build:
+      context: .
+      dockerfile: pgbouncer/Dockerfile
+    image: plumb-lab/pgbouncer:1
+    environment:
+      PATRONI_SCOPE: plumb-lab
+      PG_USER: postgres
+      PG_PASSWORD: plumb
+      ETCD_ENDPOINTS: http://etcd1:2379,http://etcd2:2379,http://etcd3:2379
+    networks:
+      - backbone
+      - zone-3
+      - app
+    depends_on:
+      patroni1:
+        condition: service_healthy
+      patroni2:
+        condition: service_healthy
+      patroni3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  toxiproxy:
+    image: shopify/toxiproxy:2.1.4
+    networks:
+      - app
+    ports:
+      - "8474:8474"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8474/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+networks:
+  backbone:
+  zone-1:
+  zone-2:
+  zone-3:
+  app:
+
+volumes:
+  etcd-data1:
+  etcd-data2:
+  etcd-data3:
+  pg-data1:
+  pg-data2:
+  pg-data3:
