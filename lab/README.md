@@ -36,7 +36,7 @@ make lab-stop   # stop, keep volumes
 ```
 
 `make lab-up` ends by writing a row through the application route
-(`pgb1` → current leader) and printing `patroni list` plus the etcd cluster
+(`pgb1` → current leader) and printing `patronictl list` plus the etcd cluster
 status as evidence.
 
 ## Application route
@@ -50,26 +50,32 @@ status as evidence.
     psql -h pgb1 -U postgres -d postgres -c 'select pg_is_in_recovery()'
   ```
 
-- Patroni REST API (from inside the backbone network): `http://patroniN:8008`,
-  e.g. `docker compose -f lab/docker-compose.yml exec -T patroni1 patroni list`.
+- Patroni REST API (from inside the backbone network): `http://patroniN:8008`.
+- Cluster state (Patroni 4.x has no `patroni list`; `patronictl` takes the
+  config with a group-level `-c` before the subcommand):
+  `docker compose -f lab/docker-compose.yml exec -T patroni1 patronictl -c /etc/patroni/patroni.yml list plumb-lab`
 - Toxiproxy API: `http://localhost:8474` (e.g. `curl localhost:8474/proxies`).
 
 ## Authentication model (lab)
 
-- PostgreSQL: Patroni generates `pg_hba.conf` as `host all all all scram-sha-256`
-  (+ a replication line); the `postgres` and `replica` users get their
-  passwords from `postgresql.authentication` in the Patroni config.
-- PgBouncer: client auth is `plain` — the client presents the plaintext
-  password and pgbouncer compares it against `userlist.txt`. The
-  pgbouncer→backend leg then negotiates SCRAM normally with PostgreSQL.
-  This keeps the scratch/shell-based images free of SCRAM-verifier
-  tooling while still exercising a password-authenticated path.
+- PostgreSQL: Patroni generates `pg_hba.conf` with **`trust`** on every host
+  and local line (see [`lab/patroni/patroni.yml.template`](patroni/patroni.yml.template)).
+  The `postgres` and `replica` users are created with passwords from
+  `postgresql.authentication`, but no `pg_hba` line actually verifies them.
+- Why not `scram-sha-256`: the PgBouncer build this lab ships (1.26.1 via
+  `edoburu/pgbouncer`) cannot complete a SCRAM-SHA-256 handshake with an
+  upstream server — it fails even with a SCRAM verifier in `userlist.txt` —
+  which would break the application route. `trust` removes that variable;
+  the lab's purpose is failover and replication behaviour, not authentication.
+- PgBouncer: client auth is `plain` — the client still presents the
+  password and pgbouncer compares it against `userlist.txt`; the
+  pgbouncer→backend leg is then accepted by PostgreSQL via `trust`.
 
 ## Failover drill (manual)
 
 ```sh
 # find the leader, then stop that node
-docker compose -f lab/docker-compose.yml exec -T patroni1 patroni list
+docker compose -f lab/docker-compose.yml exec -T patroni1 patronictl -c /etc/patroni/patroni.yml list plumb-lab
 docker stop plumb-lab-patroni<leader>-1
 
 # etcd re-elects; pgbouncer logs "leader changed ...; reloading"
