@@ -1,0 +1,28 @@
+analytics-async · check · 2026-01-02T15:04Z · policy v1alpha1
+
+zone-loss[zone-a]  RPO 0s      UNKNOWN  estimated offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local); no synchronous clause: replication is pure async (REP-001) — requires lag measurement (M2) or a failover drill (M3)   [RED-001 REP-002]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-a]  RTO ≤2m0s   UNKNOWN  estimated failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RPO 0s      UNKNOWN  estimated offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local); no synchronous clause: replication is pure async (REP-001) — requires lag measurement (M2) or a failover drill (M3)   [RED-001 REP-002]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RTO ≤2m0s   UNKNOWN  estimated failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-c]  RPO 0s      UNKNOWN  estimated offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local); no synchronous clause: replication is pure async (REP-001) — requires lag measurement (M2) or a failover drill (M3)   [RED-001 REP-002]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-c]  RTO ≤2m0s   UNKNOWN  estimated failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+
+0 pass · 0 fail · 6 unknown

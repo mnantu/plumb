@@ -1,17 +1,38 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
 )
 
 func main() {
-	// Execute already prints usage/help and a human-readable error for
-	// flag and unknown-command failures. Any non-nil error is therefore a
-	// runtime failure of the CLI itself, which we map to a non-zero exit
-	// code. (The plumb verdict exit-code table — 0 pass, 1 fail, 2 unknown,
-	// 3 invalid config, 4 runtime error — applies to the check/assess
-	// commands that land in later milestones.)
-	if err := Execute(); err != nil {
-		os.Exit(1)
+	os.Exit(run())
+}
+
+// run executes the CLI and maps its outcome to the planned exit codes
+// (docs/conventions.md §3):
+//
+//	0  all pass (or a non-check command succeeded)
+//	1  at least one objective failed
+//	2  unknowns only, per report.unknown_is
+//	3  invalid policy — nothing was evaluated
+//	4  runtime error — the tool could not run at all
+//
+// Errors without a planned code (flag misuse, unexpected failures) are
+// runtime errors: exit 4.
+func run() int {
+	err := Execute()
+	if err == nil {
+		return 0
 	}
+	var ee *exitError
+	if errors.As(err, &ee) {
+		if ee.message != "" {
+			_, _ = fmt.Fprintln(os.Stderr, "error: "+ee.message)
+		}
+		return ee.code
+	}
+	_, _ = fmt.Fprintln(os.Stderr, "error: "+err.Error())
+	return 4
 }

@@ -1,0 +1,68 @@
+# Strict synchronous replication with a weak commit level: synchronous_commit
+# local plus synchronous_mode(_strict) on. Losing any single zone keeps a
+# promotable standby and a satisfiable sync clause, so writes never stall —
+# but the commit level cannot place acknowledged writes on a standby, so RPO 0
+# is not provable offline. All verdicts are unknown, and the operator opts
+# into unknown_is: warn, so the report exits 2 (unknown, nothing failed).
+apiVersion: plumb/v1alpha1
+kind: ResiliencePolicy
+
+metadata:
+  name: ledger-strict
+  environment: production
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+      - name: pg-b1
+        zone: zone-b
+        role: standby
+      - name: pg-c1
+        zone: zone-c
+        role: standby
+    replication:
+      synchronous_commit: local
+      synchronous_standby_names:
+        mode: quorum
+        count: 1
+        members: [pg-b1, pg-c1]
+      synchronous_mode: true
+      synchronous_mode_strict: true
+    failover:
+      ttl: 30s
+      loop_wait: 10s
+    consensus:
+      - name: etcd-a1
+        zone: zone-a
+      - name: etcd-b1
+        zone: zone-b
+      - name: etcd-c1
+        zone: zone-c
+    routers:
+      - name: pgb-strict
+        kind: pgbouncer
+        instances:
+          zone-a: 1
+          zone-b: 1
+          zone-c: 1
+        failover_timing:
+          health_check_interval: 2s
+          dns_ttl: 10s
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 120s
+
+report:
+  unknown_is: warn

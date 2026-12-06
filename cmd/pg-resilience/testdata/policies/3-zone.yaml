@@ -1,0 +1,66 @@
+# Three-zone cluster, one node and one etcd voter per zone, quorum
+# synchronous replication. Losing any single zone keeps a promotable
+# standby, a live etcd quorum, and a satisfiable sync clause: RPO 0 is
+# proven offline, and the estimated RTO bound sits within target. The RTO
+# verdicts stay unknown (a drill must confirm client behavior); the
+# operator opts into treating unknown as passing, so a clean report exits 0.
+apiVersion: plumb/v1alpha1
+kind: ResiliencePolicy
+
+metadata:
+  name: payments-prod
+  environment: production
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+      - name: pg-b1
+        zone: zone-b
+        role: standby
+      - name: pg-c1
+        zone: zone-c
+        role: standby
+    replication:
+      synchronous_commit: remote_write
+      synchronous_standby_names:
+        mode: quorum
+        count: 1
+        members: [pg-b1, pg-c1]
+    failover:
+      ttl: 30s
+      loop_wait: 10s
+    consensus:
+      - name: etcd-a1
+        zone: zone-a
+      - name: etcd-b1
+        zone: zone-b
+      - name: etcd-c1
+        zone: zone-c
+    routers:
+      - name: pgb-prod
+        kind: pgbouncer
+        instances:
+          zone-a: 1
+          zone-b: 1
+          zone-c: 1
+        failover_timing:
+          health_check_interval: 2s
+          dns_ttl: 10s
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 120s
+
+report:
+  unknown_is: pass

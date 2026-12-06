@@ -2,7 +2,7 @@
 
 Plumb is a toolbox for PostgreSQL resilience and recovery. Its first command-line tool, `pg-resilience`, is designed to assess how much acknowledged data a cluster could lose if its primary or an entire zone failed, and how soon clients could write again.
 
-**v0.1.0** provides CLI help, build information, and shell completion. Policy validation and resilience checks against a declared cluster topology are planned for the next milestone. A second tool, `pg-restore-verify`, is planned for point-in-time restore testing.
+**v0.1.0** provides CLI help, build information, and shell completion. The next release adds the offline core of `pg-resilience`: `schema`, `validate`, and `check` — RPO/RTO verdicts against a declared cluster topology, with text, markdown, and JSON reports. A second tool, `pg-restore-verify`, is planned for point-in-time restore testing.
 
 ## Run pg-resilience
 

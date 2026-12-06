@@ -1,0 +1,20 @@
+shop-prod · check · 2026-01-02T15:04Z · policy v1alpha1
+
+zone-loss[zone-a]  RPO 0s      PASS  proven    proven-0 path: surviving promotable standby, commit guarantee intact, synchronous quorum satisfiable under this loss; remote_write: a standby crash may lose un-flushed WAL   [RED-001 REP-002 REP-004]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-a]  RTO ≤1m0s   FAIL  proven    failover impossible under this loss: etcd quorum lost: only 1 of 3 voters survive (quorum 2)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RPO 0s      PASS  proven    proven-0 path: surviving promotable standby, commit guarantee intact, synchronous quorum satisfiable under this loss; remote_write: a standby crash may lose un-flushed WAL   [RED-001 REP-002 REP-004]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RTO ≤1m0s   FAIL  estimated estimated failover bound 1m29s exceeds target 1m0s (FO-003)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+
+2 pass · 2 fail · 0 unknown

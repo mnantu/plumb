@@ -1,0 +1,61 @@
+# Pure async replication: no synchronous standby clause, synchronous_commit
+# local. Nothing about the write route can be proven offline — RPO 0 needs
+# lag measurement or a drill, and the failover bound is an estimate. All
+# verdicts are unknown, and the operator opts into unknown_is: warn, so the
+# report exits 2 (unknown, nothing failed).
+apiVersion: plumb/v1alpha1
+kind: ResiliencePolicy
+
+metadata:
+  name: analytics-async
+  environment: production
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+      - name: pg-b1
+        zone: zone-b
+        role: standby
+      - name: pg-c1
+        zone: zone-c
+        role: standby
+    replication:
+      synchronous_commit: local
+    failover:
+      ttl: 30s
+      loop_wait: 10s
+    consensus:
+      - name: etcd-a1
+        zone: zone-a
+      - name: etcd-b1
+        zone: zone-b
+      - name: etcd-c1
+        zone: zone-c
+    routers:
+      - name: pgb-async
+        kind: pgbouncer
+        instances:
+          zone-a: 1
+          zone-b: 1
+          zone-c: 1
+        failover_timing:
+          health_check_interval: 5s
+          dns_ttl: 30s
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 120s
+
+report:
+  unknown_is: warn
