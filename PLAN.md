@@ -536,7 +536,7 @@ The accuracy tests matter most: they are what makes the numbers trustworthy.
 
 ## 18. Milestones
 
-**M0 progress (2026-12-05).** The Go module, CLI, and [shared conventions](docs/conventions.md) are in place. CI passed for the v0.1.0 commit and the tag workflow published archives for Linux, macOS, and Windows with checksums. The remaining M0 deliverable is the three-zone Compose lab and its `make lab-up` health check. [v0.1.0 release](https://github.com/mnantu/plumb/releases/tag/v0.1.0)
+**M0 progress (2026-12-06) — complete.** The Go module, CLI, and [shared conventions](docs/conventions.md) are in place. CI passed for the v0.1.0 commit and the tag workflow published archives for Linux, macOS, and Windows with checksums. The three-zone Compose lab is shipped ([`lab/`](lab/README.md)): `make lab-up` brings up a healthy cluster, the application route was verified end to end, and a full failover drill (leader loss → re-election → PgBouncer re-point → writes resume) was exercised. **M0 is done; work continues with M1.** [v0.1.0 release](https://github.com/mnantu/plumb/releases/tag/v0.1.0)
 
 | # | Milestone | Deliverable | Done when |
 |---|---|---|---|
