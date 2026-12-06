@@ -1,0 +1,124 @@
+{
+  "reportVersion": "1alpha1",
+  "tool": "pg-resilience",
+  "cluster": "shop-prod",
+  "generatedAt": "2026-01-02T15:04:05Z",
+  "results": [
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "objective": "rpo",
+      "target": "0s",
+      "verdict": "pass",
+      "evidence": {
+        "strength": "proven",
+        "detail": "proven-0 path: surviving promotable standby, commit guarantee intact, synchronous quorum satisfiable under this loss; remote_write: a standby crash may lose un-flushed WAL",
+        "refs": [
+          "RED-001",
+          "REP-002",
+          "REP-004"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "objective": "rto",
+      "target": "1m0s",
+      "verdict": "fail",
+      "evidence": {
+        "strength": "proven",
+        "detail": "failover impossible under this loss: etcd quorum lost: only 1 of 3 voters survive (quorum 2)",
+        "refs": [
+          "FO-003",
+          "RED-001",
+          "RED-002",
+          "RED-003"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "objective": "rpo",
+      "target": "0s",
+      "verdict": "pass",
+      "evidence": {
+        "strength": "proven",
+        "detail": "proven-0 path: surviving promotable standby, commit guarantee intact, synchronous quorum satisfiable under this loss; remote_write: a standby crash may lose un-flushed WAL",
+        "refs": [
+          "RED-001",
+          "REP-002",
+          "REP-004"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "objective": "rto",
+      "target": "1m0s",
+      "verdict": "fail",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "estimated failover bound 1m29s exceeds target 1m0s (FO-003)",
+        "refs": [
+          "FO-003",
+          "RED-001",
+          "RED-002",
+          "RED-003"
+        ]
+      }
+    }
+  ],
+  "notes": [
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement",
+      "refs": [
+        "RED-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "no lag guard: a lagging standby could be promoted (RPO risk during failover)",
+      "refs": [
+        "FO-001"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "failsafe_mode=off: failover requires a healthy DCS quorum",
+      "refs": [
+        "FO-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement",
+      "refs": [
+        "RED-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "no lag guard: a lagging standby could be promoted (RPO risk during failover)",
+      "refs": [
+        "FO-001"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "failsafe_mode=off: failover requires a healthy DCS quorum",
+      "refs": [
+        "FO-004"
+      ]
+    }
+  ]
+}

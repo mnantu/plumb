@@ -1,0 +1,60 @@
+# Two-zone cluster: one zone holds the primary plus a standby and the etcd
+# majority, the other a single standby. Losing the primary's zone is not
+# recoverable (etcd quorum dies with it); losing the other zone is viable
+# but slower than the declared RTO target.
+apiVersion: plumb/v1alpha1
+kind: ResiliencePolicy
+
+metadata:
+  name: shop-prod
+  environment: production
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+      - name: pg-a2
+        zone: zone-a
+        role: standby
+      - name: pg-b1
+        zone: zone-b
+        role: standby
+    replication:
+      synchronous_commit: remote_write
+      synchronous_standby_names:
+        mode: quorum
+        count: 1
+        members: [pg-a2, pg-b1]
+    failover:
+      ttl: 30s
+      loop_wait: 10s
+    consensus:
+      - name: etcd-a1
+        zone: zone-a
+      - name: etcd-a2
+        zone: zone-a
+      - name: etcd-b1
+        zone: zone-b
+    routers:
+      - name: pgb-a
+        kind: pgbouncer
+        instances:
+          zone-a: 1
+          zone-b: 1
+        failover_timing:
+          health_check_interval: 5s
+          dns_ttl: 30s
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 60s

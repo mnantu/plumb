@@ -1,0 +1,27 @@
+# An intentionally invalid policy: the apiVersion does not match the const
+# the schema declares (plumb/v1alpha1). The golden tests use it to pin the
+# exit-3 "invalid policy" path of validate and check.
+apiVersion: plumb/v9
+kind: ResiliencePolicy
+
+metadata:
+  name: broken
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 60s

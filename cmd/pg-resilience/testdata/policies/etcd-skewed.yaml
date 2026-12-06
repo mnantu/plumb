@@ -1,0 +1,49 @@
+# Etcd quorum concentrated in one zone: all three etcd voters sit in zone-a
+# alongside the primary and its standby, with the lone promotable standby in
+# zone-b. Losing zone-a kills the quorum (0 of 3 voters survive) even though a
+# standby survives, and losing zone-b leaves no promotable standby at all —
+# both zone losses make failover impossible, so the report fails (exit 1).
+apiVersion: plumb/v1alpha1
+kind: ResiliencePolicy
+
+metadata:
+  name: search-prod
+  environment: production
+
+cluster:
+  failover_manager: patroni
+  primary_placement: any
+  declared:
+    nodes:
+      - name: pg-a1
+        zone: zone-a
+        role: primary
+      - name: pg-b1
+        zone: zone-b
+        role: standby
+    replication:
+      synchronous_commit: remote_write
+      synchronous_standby_names:
+        mode: quorum
+        count: 1
+        members: [pg-b1]
+    failover:
+      ttl: 30s
+      loop_wait: 10s
+    consensus:
+      - name: etcd-a1
+        zone: zone-a
+      - name: etcd-a2
+        zone: zone-a
+      - name: etcd-a3
+        zone: zone-a
+
+scenarios:
+  - name: zone-loss
+    lose:
+      zone: any
+
+objectives:
+  - scenario: zone-loss
+    rpo: 0s
+    rto: 120s

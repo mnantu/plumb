@@ -1,0 +1,20 @@
+search-prod · check · 2026-01-02T15:04Z · policy v1alpha1
+
+zone-loss[zone-a]  RPO 0s      PASS     proven    proven-0 path: surviving promotable standby, commit guarantee intact, synchronous quorum satisfiable under this loss; remote_write: a standby crash may lose un-flushed WAL   [RED-001 REP-002 REP-004]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-a]  RTO ≤2m0s   FAIL     proven    failover impossible under this loss: etcd quorum lost: only 0 of 3 voters survive (quorum 2)   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RPO 0s      UNKNOWN  estimated offline cannot prove RPO 0: no surviving promotable standby (RED-001); synchronous quorum unsatisfiable under this loss (REP-004) — requires lag measurement (M2) or a failover drill (M3)   [RED-001 REP-002 REP-004]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+zone-loss[zone-b]  RTO ≤2m0s   FAIL     proven    failover impossible under this loss: every promotable standby is in zone zone-b, node pg-b1: no candidate to promote   [FO-003 RED-001 RED-002 RED-003]
+  note: storage spans 2 zones (zone-a, zone-b); data loss is bounded by replication, not placement   [RED-004]
+  note: no lag guard: a lagging standby could be promoted (RPO risk during failover)   [FO-001]
+  note: failsafe_mode=off: failover requires a healthy DCS quorum   [FO-004]
+
+1 pass · 2 fail · 1 unknown

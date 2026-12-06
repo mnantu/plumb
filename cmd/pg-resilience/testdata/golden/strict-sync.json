@@ -1,0 +1,181 @@
+{
+  "reportVersion": "1alpha1",
+  "tool": "pg-resilience",
+  "cluster": "ledger-strict",
+  "generatedAt": "2026-01-02T15:04:05Z",
+  "results": [
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "objective": "rpo",
+      "target": "0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local) — requires lag measurement (M2) or a failover drill (M3)",
+        "refs": [
+          "RED-001",
+          "REP-002",
+          "REP-004"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "objective": "rto",
+      "target": "2m0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)",
+        "refs": [
+          "FO-003",
+          "RED-001",
+          "RED-002",
+          "RED-003"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "objective": "rpo",
+      "target": "0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local) — requires lag measurement (M2) or a failover drill (M3)",
+        "refs": [
+          "RED-001",
+          "REP-002",
+          "REP-004"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "objective": "rto",
+      "target": "2m0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)",
+        "refs": [
+          "FO-003",
+          "RED-001",
+          "RED-002",
+          "RED-003"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-c",
+      "objective": "rpo",
+      "target": "0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "offline cannot prove RPO 0: commit guarantee does not durably place data on standbys (REP-002: local) — requires lag measurement (M2) or a failover drill (M3)",
+        "refs": [
+          "RED-001",
+          "REP-002",
+          "REP-004"
+        ]
+      }
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-c",
+      "objective": "rto",
+      "target": "2m0s",
+      "verdict": "unknown",
+      "evidence": {
+        "strength": "estimated",
+        "detail": "failover viable but unproven: estimated bound within target — drill required to confirm (FO-003)",
+        "refs": [
+          "FO-003",
+          "RED-001",
+          "RED-002",
+          "RED-003"
+        ]
+      }
+    }
+  ],
+  "notes": [
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement",
+      "refs": [
+        "RED-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "no lag guard: a lagging standby could be promoted (RPO risk during failover)",
+      "refs": [
+        "FO-001"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-a",
+      "text": "failsafe_mode=off: failover requires a healthy DCS quorum",
+      "refs": [
+        "FO-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement",
+      "refs": [
+        "RED-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "no lag guard: a lagging standby could be promoted (RPO risk during failover)",
+      "refs": [
+        "FO-001"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-b",
+      "text": "failsafe_mode=off: failover requires a healthy DCS quorum",
+      "refs": [
+        "FO-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-c",
+      "text": "storage spans 3 zones (zone-a, zone-b, zone-c); data loss is bounded by replication, not placement",
+      "refs": [
+        "RED-004"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-c",
+      "text": "no lag guard: a lagging standby could be promoted (RPO risk during failover)",
+      "refs": [
+        "FO-001"
+      ]
+    },
+    {
+      "scenario": "zone-loss",
+      "case": "zone-c",
+      "text": "failsafe_mode=off: failover requires a healthy DCS quorum",
+      "refs": [
+        "FO-004"
+      ]
+    }
+  ]
+}
