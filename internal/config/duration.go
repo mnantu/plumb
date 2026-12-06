@@ -36,10 +36,11 @@ func ParseDuration(s string) (time.Duration, error) {
 		return 0, nil
 	}
 	neg := false
-	if s[0] == '-' {
+	switch s[0] {
+	case '-':
 		neg = true
 		s = s[1:]
-	} else if s[0] == '+' {
+	case '+':
 		s = s[1:]
 	}
 	var total float64 // accumulated nanoseconds (fractional durations like 250ms)

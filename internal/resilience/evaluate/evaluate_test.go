@@ -384,8 +384,7 @@ func TestNotes(t *testing.T) {
 	if len(rep.Results) != 2 {
 		t.Fatalf("results = %d, want 2 (rpo + rto)", len(rep.Results))
 	}
-	var sawRule func(rid string) bool
-	sawRule = func(rid string) bool {
+	sawRule := func(rid string) bool {
 		for _, n := range rep.Notes {
 			for _, r := range n.Refs {
 				if r == rid {

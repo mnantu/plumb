@@ -21,9 +21,9 @@ import (
 // name[label] when it has several. Notes render indented under the case's
 // objective lines and never take part in column widths.
 func RenderText(env Envelope) string {
-	var b strings.Builder
-	b.WriteString(fmt.Sprintf("%s · check · %s · policy %s\n\n",
-		env.Cluster, headerTime(env.GeneratedAt), headerVersion(env.PolicyVersion)))
+	b := &strings.Builder{}
+	fmt.Fprintf(b, "%s · check · %s · policy %s\n\n",
+		env.Cluster, headerTime(env.GeneratedAt), headerVersion(env.PolicyVersion))
 
 	notesByKey := map[string][]Note{}
 	for _, n := range env.Notes {
@@ -116,7 +116,7 @@ func RenderText(env Envelope) string {
 		b.WriteString(pad(w.strength, widths[3]))
 		b.WriteString(w.detail)
 		if len(w.refs) > 0 {
-			b.WriteString(fmt.Sprintf("   [%s]", strings.Join(w.refs, " ")))
+			fmt.Fprintf(b, "   [%s]", strings.Join(w.refs, " "))
 		}
 		b.WriteString("\n")
 	}
@@ -202,22 +202,22 @@ func headerVersion(apiVersion string) string {
 
 // RenderMarkdown renders a minimal table over the same envelope.
 func RenderMarkdown(env Envelope) string {
-	var b strings.Builder
-	b.WriteString(fmt.Sprintf("# %s · check\n\n", env.Cluster))
-	b.WriteString(fmt.Sprintf("_Generated at %s · policy %s_\n\n",
-		env.GeneratedAt, headerVersion(env.PolicyVersion)))
+	b := &strings.Builder{}
+	fmt.Fprintf(b, "# %s · check\n\n", env.Cluster)
+	fmt.Fprintf(b, "_Generated at %s · policy %s_\n\n",
+		env.GeneratedAt, headerVersion(env.PolicyVersion))
 	b.WriteString("| Case | Objective | Verdict | Evidence | Detail |\n")
 	b.WriteString("| --- | --- | --- | --- | --- |\n")
 	for _, r := range env.Results {
-		b.WriteString(fmt.Sprintf("| %s | %s | **%s** | %s | %s |\n",
+		fmt.Fprintf(b, "| %s | %s | **%s** | %s | %s |\n",
 			markdownEscape(caseColumn(env, r)),
 			markdownEscape(objectiveCell(r)),
 			strings.ToUpper(r.Verdict),
 			r.Evidence.Strength,
-			markdownEscape(r.Evidence.Detail)))
+			markdownEscape(r.Evidence.Detail))
 	}
 	for _, n := range env.Notes {
-		b.WriteString(fmt.Sprintf("\n> %s\n", n.Text))
+		fmt.Fprintf(b, "\n> %s\n", n.Text)
 	}
 	b.WriteString("\n**" + summary(env.Results) + "**\n")
 	return b.String()

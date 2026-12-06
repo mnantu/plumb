@@ -54,13 +54,11 @@ func syncSatisfiable(t *topology.Topology, c scenario.Case) (bool, int) {
 	s := t.Replication.SyncStandbyNames
 	candidates := syncCandidates(t)
 	alive := 0
-	aliveNames := make([]string, 0, len(candidates))
 	for _, n := range candidates {
 		if c.ZoneLost(n.Zone) || c.NodeLost(n.Name) {
 			continue
 		}
 		alive++
-		aliveNames = append(aliveNames, n.Name)
 	}
 	switch s.Mode {
 	case topology.SyncNamesPriority:

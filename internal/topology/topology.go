@@ -311,7 +311,7 @@ func (t Topology) RouterInstancesInZone(z string) int {
 	return total
 }
 
-// SyncStandbyCount returns how many standbys are eligible as synchronous
+// SyncEligibleStandbys returns the standbys eligible as synchronous
 // standbys (role standby, not tagged nosync).
 func (t Topology) SyncEligibleStandbys() []Node {
 	out := make([]Node, 0, len(t.Nodes))
